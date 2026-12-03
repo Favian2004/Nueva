@@ -132,6 +132,40 @@
       .tp-datos { grid-template-columns: 1fr; }
       .tarjeta-preview-body { padding: 22px 20px; }
     }
+
+    /* ===== IMAGEN AMPLIABLE (clic para verla completa) ===== */
+    .img-wrap { position: relative; }
+    .tarjeta-preview img.img-ampliable { cursor: zoom-in; display: block; }
+    .img-zoom-hint {
+      position: absolute; right: 12px; bottom: 12px;
+      display: inline-flex; align-items: center; gap: 6px;
+      background: rgba(0,0,0,.55); color: #fff;
+      font-size: 12.5px; font-weight: 600;
+      padding: 6px 12px; border-radius: 999px;
+      pointer-events: none;
+    }
+    .lightbox {
+      display: none; position: fixed; inset: 0; z-index: 10000;
+      align-items: center; justify-content: center;
+      padding: 16px; background: rgba(0,0,0,.92);
+      cursor: zoom-out;
+    }
+    .lightbox.activo { display: flex; animation: lbAparece .18s ease-out; }
+    .lightbox img {
+      max-width: 100%; max-height: 100%;
+      width: auto; height: auto; object-fit: contain;
+      border-radius: 10px; box-shadow: 0 10px 40px rgba(0,0,0,.6);
+      touch-action: pinch-zoom; cursor: default;
+    }
+    .lightbox-cerrar {
+      position: fixed; top: 14px; right: 16px;
+      width: 44px; height: 44px; border-radius: 50%;
+      background: rgba(255,255,255,.18); border: 1.5px solid rgba(255,255,255,.4);
+      color: #fff; font-size: 28px; line-height: 1; cursor: pointer;
+      display: flex; align-items: center; justify-content: center;
+    }
+    .lightbox-cerrar:hover { background: rgba(255,255,255,.3); }
+    @keyframes lbAparece { from { opacity: 0; } to { opacity: 1; } }
   </style>
 </head>
 
@@ -139,10 +173,14 @@
 
   <div class="vista-previa-wrap">
 
-    <a href="/" class="volver-link"><i class="bi bi-arrow-left"></i> Volver al inicio</a>
+    <a href="/" class="volver-link" id="volverInicio"><i class="bi bi-arrow-left"></i> Volver al inicio</a>
 
     <div class="tarjeta-preview">
-      <img src="{{ $servicio->imagen ?? asset('img/services/plomero.jpg') }}" alt="{{ $servicio->titulo }}">
+      <div class="img-wrap">
+        <img id="imgServicio" class="img-ampliable" src="{{ $servicio->imagen ?? asset('img/services/plomero.jpg') }}" alt="{{ $servicio->titulo }}"
+          role="button" tabindex="0" aria-label="Ver la imagen completa">
+        <span class="img-zoom-hint"><i class="bi bi-arrows-fullscreen"></i> Ver grande</span>
+      </div>
 
       <div class="tarjeta-preview-body">
         <div class="tp-titulo">
@@ -205,6 +243,56 @@
     </div>
 
   </div>
+
+  <!-- VISOR DE IMAGEN A PANTALLA COMPLETA -->
+  <div id="lightbox" class="lightbox" role="dialog" aria-modal="true" aria-label="Imagen ampliada">
+    <button type="button" class="lightbox-cerrar" id="lightboxCerrar" aria-label="Cerrar">&times;</button>
+    <img id="lightboxImg" src="" alt="{{ $servicio->titulo }}">
+  </div>
+
+  <script>
+    // "Volver al inicio": si vienes del inicio, regresa a donde estabas (sin recargar)
+    (function () {
+      var a = document.getElementById('volverInicio');
+      if (!a) return;
+      a.addEventListener('click', function (e) {
+        try {
+          if (document.referrer && history.length > 1) {
+            var r = new URL(document.referrer);
+            if (r.origin === location.origin && r.pathname === '/') { e.preventDefault(); history.back(); }
+          }
+        } catch (err) {}
+      });
+    })();
+  </script>
+
+  <script>
+    (function () {
+      var img = document.getElementById('imgServicio');
+      var box = document.getElementById('lightbox');
+      var big = document.getElementById('lightboxImg');
+      var cerrar = document.getElementById('lightboxCerrar');
+      if (!img || !box || !big) return;
+
+      function abrir() {
+        big.src = img.currentSrc || img.src;
+        box.classList.add('activo');
+        document.body.style.overflow = 'hidden';
+      }
+      function quitar() {
+        box.classList.remove('activo');
+        document.body.style.overflow = '';
+      }
+
+      img.addEventListener('click', abrir);
+      img.addEventListener('keydown', function (e) {
+        if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); abrir(); }
+      });
+      cerrar.addEventListener('click', function (e) { e.stopPropagation(); quitar(); });
+      box.addEventListener('click', function (e) { if (e.target !== big) quitar(); });
+      document.addEventListener('keydown', function (e) { if (e.key === 'Escape') quitar(); });
+    })();
+  </script>
 
 </body>
 </html>

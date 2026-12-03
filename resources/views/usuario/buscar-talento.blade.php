@@ -1618,6 +1618,26 @@
       });
     })();
   </script>
+{{-- ===== Tarjeta de vacante clickeable (pegar justo antes de </body>) ===== --}}
+<style>
+  .product-row:has(a[href*="/usuario/ver_vacante/"]) { cursor: pointer; }
+</style>
+<script>
+  (function () {
+    document.addEventListener('click', function (e) {
+      var fila = e.target.closest('.product-row');
+      if (!fila) return;
+      // Si tocó un enlace, botón o campo, que haga lo suyo
+      if (e.target.closest('a, button, input, select, textarea, label')) return;
+      // Si está seleccionando texto, no abrir
+      var sel = window.getSelection && window.getSelection().toString();
+      if (sel) return;
+      var link = fila.querySelector('a[href*="/usuario/ver_vacante/"]');
+      if (link) window.location.href = link.getAttribute('href');
+    });
+  })();
+</script>
+
 </body>
 
 </html>

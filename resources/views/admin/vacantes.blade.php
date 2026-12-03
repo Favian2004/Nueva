@@ -20,6 +20,7 @@
   </style>
 
   <link rel="stylesheet" href="{{ asset('assets/admin/css/theme-conectaya-admin.css') }}">
+  <link rel="stylesheet" href="{{ asset('assets/admin/css/admin-pro.css') }}">
 </head>
 <body>
 
@@ -64,84 +65,7 @@
       </div>
     </div>
   </nav>
-  <aside class="aside is-placed-left is-expanded">
-    <div class="aside-tools">
-      <div class="aside-tools-label">
-        <span><b>Empleabilidad</b> Zacapoaxtla</span>
-      </div>
-    </div>
-    <div class="menu is-menu-main">
-      <p class="menu-label">Panel</p>
-      <ul class="menu-list">
-        <li>
-          <a href="/admin" class="has-icon">
-            <span class="icon"><i class="mdi mdi-desktop-mac"></i></span>
-            <span class="menu-item-label">Dashboard</span>
-          </a>
-        </li>
-        <li>
-          <a href="/admin/usuarios" class="has-icon">
-            <span class="icon"><i class="mdi mdi-account-multiple"></i></span>
-            <span class="menu-item-label">Usuarios</span>
-          </a>
-        </li>
-        <li>
-          <a href="/admin/vacantes" class="is-active router-link-active has-icon">
-            <span class="icon"><i class="mdi mdi-briefcase-search"></i></span>
-            <span class="menu-item-label">Vacantes</span>
-          </a>
-        </li>
-        <li>
-          <a href="/admin/postulaciones" class="has-icon">
-            <span class="icon"><i class="mdi mdi-account-arrow-right"></i></span>
-            <span class="menu-item-label">Postulaciones</span>
-          </a>
-        </li>
-        <li>
-          <a href="/admin/servicios" class="has-icon">
-            <span class="icon"><i class="mdi mdi-hammer-wrench"></i></span>
-            <span class="menu-item-label">Servicios</span>
-          </a>
-        </li>
-        <li>
-          <a href="/admin/contrataciones" class="has-icon">
-            <span class="icon"><i class="mdi mdi-handshake"></i></span>
-            <span class="menu-item-label">Contrataciones</span>
-          </a>
-        </li>
-        <li>
-          <a href="/admin/reportes" class="has-icon">
-            <span class="icon"><i class="mdi mdi-alert-octagon"></i></span>
-            <span class="menu-item-label">Reportes</span>
-          </a>
-        </li>
-          <li>
-          <a href="/admin/testimonios" class="has-icon">
-            <span class="icon"><i class="mdi mdi-comment-quote"></i></span>
-            <span class="menu-item-label">Testimonios</span>
-          </a>
-        </li>
-        <li>
-          <a href="/admin/categorias" class="has-icon">
-            <span class="icon"><i class="mdi mdi-shape"></i></span>
-            <span class="menu-item-label">Categorías</span>
-          </a>
-        </li>
-        <li>
-          <a href="/admin/municipios" class="has-icon">
-            <span class="icon"><i class="mdi mdi-map-marker"></i></span>
-            <span class="menu-item-label">Municipios</span>
-          </a>
-        </li>
-        <li>
-          <a href="/admin/anuncios" class="has-icon">
-            <span class="icon"><i class="mdi mdi-bullhorn"></i></span>
-            <span class="menu-item-label">Anuncios</span>
-          </a>
-        </li>
-      </ul>
-    </div>
-  </aside>
+@include('admin.partials.sidebar')
   <section class="section is-title-bar">
     <div class="level">
       <div class="level-left">
@@ -172,6 +96,19 @@
   </section>
   <section class="section is-main-section">
 
+    @php
+      $nActivas = $vacantes->where('estado', 'activa')->count();
+      $nCerradas = $vacantes->where('estado', 'cerrada')->count();
+      $nVencidas = $vacantes->where('estado', 'vencida')->count();
+      $nPostulaciones = $vacantes->sum('postulaciones_count');
+    @endphp
+    <div class="admin-resumen" data-refrescable="resumen-vacantes">
+      <div class="dato es-filtro verde" onclick="filtrarPorEstado('activa')"><div><strong>{{ $nActivas }}</strong><small>Activas</small></div></div>
+      <div class="dato es-filtro gris" onclick="filtrarPorEstado('cerrada')"><div><strong>{{ $nCerradas }}</strong><small>Cerradas</small></div></div>
+      <div class="dato es-filtro rojo" onclick="filtrarPorEstado('vencida')"><div><strong>{{ $nVencidas }}</strong><small>Vencidas</small></div></div>
+      <div class="dato azul"><div><strong>{{ $nPostulaciones }}</strong><small>Postulaciones recibidas</small></div></div>
+    </div>
+
     <div class="card has-table">
       <header class="card-header">
         <p class="card-header-title"><span class="icon"><i class="mdi mdi-briefcase-search default"></i></span>Vacantes publicadas</p>
@@ -193,9 +130,10 @@
             </div>
           </div>
         </div>
+        <p class="admin-conteo" id="conteo-vacantes"></p>
         <table class="table is-fullwidth is-striped is-hoverable">
           <thead>
-            <tr><th>Título</th><th>Publicante</th><th>Ubicación</th><th>Salario</th><th>Fecha límite</th><th>Estado</th><th class="is-actions-cell">Acciones</th></tr>
+            <tr><th>Título</th><th>Publicante</th><th>Ubicación</th><th>Salario</th><th>Postulaciones</th><th>Fecha límite</th><th>Estado</th><th class="is-actions-cell">Acciones</th></tr>
           </thead>
           <tbody id="tbl-vacantes">
             @forelse ($vacantes as $v)
@@ -204,6 +142,7 @@
                 <td data-label="Publicante">{{ $v->publicante }}</td>
                 <td data-label="Ubicación">{{ $v->ubicacion }}</td>
                 <td data-label="Salario">{{ $v->salario }}</td>
+                <td data-label="Postulaciones"><span class="tag {{ $v->postulaciones_count > 0 ? 'is-info is-light' : 'is-light' }}">{{ $v->postulaciones_count }}</span></td>
                 <td data-label="Fecha límite"><small class="has-text-grey">{{ $v->fecha_limite ? $v->fecha_limite->format('d/m/Y') : '—' }}</small></td>
                 <td data-label="Estado">
                   <span class="tag {{ $v->estado === 'activa' ? 'is-success' : ($v->estado === 'vencida' ? 'is-danger' : 'is-grey-dark') }}">{{ $v->estado }}</span>
@@ -237,7 +176,7 @@
               </tr>
             @empty
               <tr>
-                <td colspan="7" class="has-text-centered has-text-grey">No hay vacantes publicadas todavía.</td>
+                <td colspan="8" class="has-text-centered has-text-grey">No hay vacantes publicadas todavía.</td>
               </tr>
             @endforelse
           </tbody>
@@ -281,21 +220,22 @@
 </div>
 
 <script type="text/javascript" src="{{ asset('assets/admin/js/main.min.js') }}"></script>
+<script src="{{ asset('assets/admin/js/admin-pro.js') }}"></script>
 <script>
   // ===== Ver detalle (usa los datos ya renderizados en el botón, sin mock) =====
   function verVacante(btn) {
     const v = JSON.parse(btn.dataset.vacante);
     document.getElementById('modal-vacante-body').innerHTML = `
-      <p><b>Título:</b> ${v.titulo}</p>
-      <p><b>Publicante:</b> ${v.publicante}</p>
-      <p><b>Ubicación:</b> ${v.ubicacion}</p>
-      <p><b>Trabajadores requeridos:</b> ${v.trabajadores_requeridos}</p>
-      <p><b>Tipo de pago:</b> ${v.tipo_pago}</p>
-      <p><b>Salario:</b> ${v.salario}</p>
-      <p><b>Experiencia:</b> ${v.experiencia}</p>
-      <p><b>Contrato:</b> ${v.contrato}</p>
-      <p><b>Fecha límite:</b> ${btn.dataset.fechaLimite}</p>
-      <p><b>Postulaciones recibidas:</b> ${btn.dataset.postulantes}</p>`;
+      <p><b>Título:</b> ${AdminUI.esc(v.titulo)}</p>
+      <p><b>Publicante:</b> ${AdminUI.esc(v.publicante)}</p>
+      <p><b>Ubicación:</b> ${AdminUI.esc(v.ubicacion)}</p>
+      <p><b>Trabajadores requeridos:</b> ${AdminUI.esc(v.trabajadores_requeridos)}</p>
+      <p><b>Tipo de pago:</b> ${AdminUI.esc(v.tipo_pago)}</p>
+      <p><b>Salario:</b> ${AdminUI.esc(v.salario)}</p>
+      <p><b>Experiencia:</b> ${AdminUI.esc(v.experiencia)}</p>
+      <p><b>Contrato:</b> ${AdminUI.esc(v.contrato)}</p>
+      <p><b>Fecha límite:</b> ${AdminUI.esc(btn.dataset.fechaLimite)}</p>
+      <p><b>Postulaciones recibidas:</b> ${AdminUI.esc(btn.dataset.postulantes)}</p>`;
     document.getElementById('modal-vacante').classList.add('is-active');
   }
 
@@ -310,9 +250,9 @@
     })
       .then(res => {
         if (!res.ok) throw new Error();
-        location.reload();
+        return AdminUI.refrescar('Listo ✔');
       })
-      .catch(() => alert('Ocurrió un error al cerrar la vacante. Intenta de nuevo.'));
+      .catch(() => AdminUI.error('Ocurrió un error al cerrar la vacante. Intenta de nuevo.'));
   }
 
   function reactivarVacante(id, btn) {
@@ -322,9 +262,9 @@
     })
       .then(res => {
         if (!res.ok) throw new Error();
-        location.reload();
+        return AdminUI.refrescar('Listo ✔');
       })
-      .catch(() => alert('Ocurrió un error al reactivar la vacante. Intenta de nuevo.'));
+      .catch(() => AdminUI.error('Ocurrió un error al reactivar la vacante. Intenta de nuevo.'));
   }
 
   function eliminarVacante(id, btn) {
@@ -335,9 +275,9 @@
     })
       .then(res => {
         if (!res.ok) throw new Error();
-        location.reload();
+        return AdminUI.refrescar('Listo ✔');
       })
-      .catch(() => alert('Ocurrió un error al eliminar la vacante. Intenta de nuevo.'));
+      .catch(() => AdminUI.error('Ocurrió un error al eliminar la vacante. Intenta de nuevo.'));
   }
 
   // ===== Buscador + filtro de estado (filtran las filas ya renderizadas) =====
@@ -353,9 +293,18 @@
       const coincideEstado = !estadoF || tr.dataset.estado === estadoF;
       tr.style.display = (coincideTexto && coincideEstado) ? '' : 'none';
     });
+    const visibles = [...document.querySelectorAll('#tbl-vacantes tr[data-estado]')].filter(tr => tr.style.display !== 'none').length;
+    const total = document.querySelectorAll('#tbl-vacantes tr[data-estado]').length;
+    document.getElementById('conteo-vacantes').textContent = (f || estadoF) ? `Mostrando ${visibles} de ${total} vacantes` : `${total} vacantes en total`;
+  }
+  function filtrarPorEstado(estado) {
+    const sel = document.getElementById('filtro-estado-vacante');
+    sel.value = (sel.value === estado) ? '' : estado; // un segundo clic quita el filtro
+    filtrarVacantes();
   }
   document.getElementById('buscar-vacante').addEventListener('input', filtrarVacantes);
   document.getElementById('filtro-estado-vacante').addEventListener('change', filtrarVacantes);
+  filtrarVacantes();
 </script>
 
 

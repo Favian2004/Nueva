@@ -28,16 +28,66 @@ class HomeController extends Controller
         ];
     }
 
-    // Suma 1 al contador de visitas, solo una vez por sesión de navegador
-    // (para que recargar la página no infle el número).
-    private function contarVisita()
+    // Contador de visitas "reales":
+    //  - no cuenta bots, rastreadores, previsualizaciones de enlaces ni monitores;
+    //  - no cuenta a los administradores ni las IPs de VISITAS_IGNORAR_IPS (.env, separadas por coma);
+    //  - cuenta como máximo 1 vez por persona cada día (cookie "sz_v" de 2 años; si no acepta
+    //    cookies, se identifica por IP + navegador);
+    //  - recargar o navegar dentro del sitio NUNCA suma.
+    private function contarVisita(Request $request)
     {
-        if (!session()->has('visita_contada')) {
-            DB::table('visitas_contador')->where('id', 1)->increment('total');
-            session(['visita_contada' => true]);
+        try {
+            if ($this->debeContarVisita($request)) {
+                $hoy = now()->toDateString();
+                $id = (string) $request->cookie('sz_v');
+                $tieneCookie = preg_match('/^[a-f0-9]{32}$/', $id) === 1;
+                if (!$tieneCookie) {
+                    $id = bin2hex(random_bytes(16));
+                    \Illuminate\Support\Facades\Cookie::queue('sz_v', $id, 60 * 24 * 730);
+                }
+                $huellaIp = hash('sha256', $request->ip() . '|' . substr((string) $request->userAgent(), 0, 200));
+
+                // ¿ya se contó hoy a esta persona?
+                $yaContada = DB::table('visitas_registro')->where('fecha', $hoy)
+                    ->where($tieneCookie ? 'huella' : 'huella_ip', $tieneCookie ? $id : $huellaIp)
+                    ->exists();
+
+                if (!$yaContada) {
+                    $nueva = DB::table('visitas_registro')->insertOrIgnore([
+                        'fecha' => $hoy, 'huella' => $id, 'huella_ip' => $huellaIp, 'created_at' => now(),
+                    ]);
+                    if ($nueva) {
+                        DB::table('visitas_contador')->where('id', 1)->increment('total');
+                    }
+                }
+            }
+        } catch (\Throwable $e) {
+            // Si la tabla aún no existe o falla algo, la página sigue funcionando.
+            report($e);
         }
 
         return DB::table('visitas_contador')->where('id', 1)->value('total') ?? 0;
+    }
+
+    private function debeContarVisita(Request $request): bool
+    {
+        if (!$request->isMethod('GET') || $request->ajax()) return false;
+        if (strtolower((string) $request->header('Purpose')) === 'prefetch'
+            || strtolower((string) $request->header('Sec-Purpose')) !== '' ) return false;
+
+        $ua = strtolower((string) $request->userAgent());
+        if ($ua === '' || strlen($ua) < 20) return false;
+        if (preg_match('/bot|crawl|spider|slurp|scan|monitor|uptime|probe|fetch|preview|facebookexternalhit|facebot|whatsapp|headless|lighthouse|pagespeed|gtmetrix|pingdom|curl|wget|python|java\/|okhttp|go-http|axios|libwww|httpclient|postman|scrapy|semrush|ahrefs|mj12/', $ua)) {
+            return false;
+        }
+
+        $ignoradas = array_filter(array_map('trim', explode(',', (string) env('VISITAS_IGNORAR_IPS', ''))));
+        if (in_array($request->ip(), $ignoradas, true)) return false;
+
+        $u = auth()->user();
+        if ($u && in_array(strtolower((string) ($u->rol ?? $u->role ?? $u->tipo ?? '')), ['admin', 'administrador'], true)) return false;
+
+        return true;
     }
 
     // Busca por palabras sueltas (no la frase completa exacta), sin importar
@@ -61,12 +111,20 @@ class HomeController extends Controller
         $categoriaId = $request->input('categoria_id');
         $localidadId = $request->input('localidad_id');
         $localidadVacanteId = $request->input('localidad_vacante_id');
+        $categoriaVacanteId = $request->input('categoria_vacante_id');
         $hayFiltros = $q || $categoriaId || $localidadId;
-        $hayFiltrosVacante = $qVacante || $localidadVacanteId;
+        $hayFiltrosVacante = $qVacante || $localidadVacanteId || $categoriaVacanteId;
 
         $categorias = \App\Models\Categoria::withCount(['servicios' => function ($query) {
             $query->where('estado', 'activo');
         }])->orderBy('nombre')->get();
+
+        // Cuántos empleos abiertos hay por categoría (para el panel de categorías del celular)
+        $conteoVacantes = Vacante::abiertas()
+            ->whereNotNull('categoria_id')
+            ->selectRaw('categoria_id, COUNT(*) as total')
+            ->groupBy('categoria_id')
+            ->pluck('total', 'categoria_id');
 
         $localidades = Localidad::where('municipio_id', 1)->orderBy('nombre')->get();
 
@@ -80,11 +138,11 @@ class HomeController extends Controller
                 $sub->where('localidad_id', $localidadId);
             }))
             ->latest()
-            ->take($hayFiltros ? 50 : 8)
             ->get();
 
         $vacantes = Vacante::abiertas()
             ->with('empleador')
+            ->when($categoriaVacanteId, fn($query) => $query->where('categoria_id', $categoriaVacanteId))
             ->when($qVacante, fn($query) => $this->aplicarBusqueda($query, $qVacante, ['titulo', 'descripcion', 'ubicacion']))
             ->when($localidadVacanteId, function ($query) use ($localidadVacanteId, $localidades) {
                 $nombreLocalidad = optional($localidades->firstWhere('id', $localidadVacanteId))->nombre;
@@ -93,7 +151,6 @@ class HomeController extends Controller
                 }
             })
             ->latest()
-            ->take($hayFiltrosVacante ? 50 : 8)
             ->get();
 
         return view('index', array_merge($this->anunciosDelMunicipio(), [
@@ -106,7 +163,9 @@ class HomeController extends Controller
             'categoriaId' => $categoriaId,
             'localidadId' => $localidadId,
             'localidadVacanteId' => $localidadVacanteId,
-            'totalVisitas' => $this->contarVisita(),
+            'categoriaVacanteId' => $categoriaVacanteId,
+            'conteoVacantes' => $conteoVacantes,
+            'totalVisitas' => $this->contarVisita($request),
         ]));
     }
 
@@ -171,6 +230,11 @@ class HomeController extends Controller
     public function terminos()
     {
         return view('terminos', $this->anunciosDelMunicipio());
+    }
+
+     public function privacidad()
+    {
+    return view('privacidad', $this->anunciosDelMunicipio());
     }
 
     // Sirve archivos de storage directo (por si el hosting no sigue el

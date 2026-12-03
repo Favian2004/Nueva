@@ -794,10 +794,11 @@
           <h5 class="text-white mb-3">Navegación</h5>
           <ul class="list-unstyled">
             <li><a href="/">Inicio</a></li>
-            <li><a href="/terminos">Términos</a></li>
-            <li><a href="/acerca-de">Acerca de</a></li>
             <li><a href="/acceso">Acceso</a></li>
+            <li><a href="/acerca-de">Acerca de</a></li>
             <li><a href="/servicio-cliente">Servicio al cliente</a></li>
+            <li><a href="/terminos">Términos y condiciones</a></li>
+            <li><a href="/privacidad">Aviso de privacidad</a></li>
           </ul>
         </div>
         <div class="col-md-4 text-center text-md-end">

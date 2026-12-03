@@ -101,7 +101,7 @@
       <div class="form-check">
         <input class="form-check-input" type="checkbox" name="terminos" id="checkTerminosGoogle" required>
         <label class="form-check-label" for="checkTerminosGoogle">
-          He leído y acepto los <a href="/terminos" target="_blank">Términos y Condiciones</a> de ¡SINTECZATE!
+          He leído y acepto los <a href="/terminos" target="_blank">Términos y Condiciones</a> y el <a href="/privacidad" target="_blank">Aviso de Privacidad</a> de ¡SINTECZATE!
         </label>
       </div>
 

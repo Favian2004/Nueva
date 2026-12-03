@@ -169,6 +169,7 @@
       .cd-preview-panel { flex: 1 1 auto; width: 100%; position: static; }
     }
   </style>
+  <link rel="stylesheet" href="{{ asset('assets/admin/css/admin-pro.css') }}">
 </head>
 <body>
 
@@ -193,38 +194,7 @@
       </div>
     </div>
   </nav>
-  <aside class="aside is-placed-left is-expanded">
-    <div class="aside-tools">
-      <div class="aside-tools-label">
-        <span><b>Empleabilidad</b> Zacapoaxtla</span>
-      </div>
-    </div>
-    <div class="menu is-menu-main">
-      <p class="menu-label">Panel</p>
-      <ul class="menu-list">
-        <li><a href="/admin" class="has-icon"><span class="icon"><i class="mdi mdi-desktop-mac"></i></span><span class="menu-item-label">Dashboard</span></a></li>
-        <li><a href="/admin/usuarios" class="has-icon"><span class="icon"><i class="mdi mdi-account-multiple"></i></span><span class="menu-item-label">Usuarios</span></a></li>
-        <li><a href="/admin/vacantes" class="has-icon"><span class="icon"><i class="mdi mdi-briefcase"></i></span><span class="menu-item-label">Vacantes</span></a></li>
-        <li><a href="/admin/postulaciones" class="has-icon"><span class="icon"><i class="mdi mdi-account-check"></i></span><span class="menu-item-label">Postulaciones</span></a></li>
-        <li><a href="/admin/servicios" class="has-icon"><span class="icon"><i class="mdi mdi-hammer-screwdriver"></i></span><span class="menu-item-label">Servicios</span></a></li>
-        <li><a href="/admin/contrataciones" class="has-icon"><span class="icon"><i class="mdi mdi-handshake"></i></span><span class="menu-item-label">Contrataciones</span></a></li>
-        <li><a href="/admin/reportes" class="has-icon"><span class="icon"><i class="mdi mdi-flag"></i></span><span class="menu-item-label">Reportes</span></a></li>
-        <li><a href="/admin/testimonios" class="has-icon"><span class="icon"><i class="mdi mdi-star"></i></span><span class="menu-item-label">Testimonios</span></a></li>
-        <li><a href="/admin/categorias" class="has-icon"><span class="icon"><i class="mdi mdi-shape"></i></span><span class="menu-item-label">Categorías</span></a></li>
-        <li><a href="/admin/municipios" class="has-icon"><span class="icon"><i class="mdi mdi-map-marker"></i></span><span class="menu-item-label">Municipios</span></a></li>
-        <li><a href="/admin/anuncios" class="has-icon"><span class="icon"><i class="mdi mdi-bullhorn"></i></span><span class="menu-item-label">Anuncios</span></a></li>
-        <li>
-          <a href="/admin/solicitudes-anuncio" class="is-active router-link-active has-icon">
-            <span class="icon has-update-mark"><i class="mdi mdi-cash-register"></i></span>
-            <span class="menu-item-label">Solicitudes de Anuncio</span>
-            @if ($contadorPagadas > 0)
-              <span class="tag is-success is-rounded" style="margin-left:6px;">{{ $contadorPagadas }}</span>
-            @endif
-          </a>
-        </li>
-      </ul>
-    </div>
-  </aside>
+@include('admin.partials.sidebar')
 
   <section class="section is-title-bar">
     <div class="level">
@@ -305,7 +275,7 @@
               <th></th>
             </tr>
           </thead>
-          <tbody>
+          <tbody id="tbl-solicitudes">
             @forelse ($solicitudes as $s)
               @php $pagoAprobado = $s->pagos->firstWhere('estado', 'aprobado'); @endphp
               <tr class="{{ $s->estado === 'pagado' ? 'fila-pagado' : '' }}">
@@ -603,7 +573,7 @@
     /* --- Lightbox: "así se ve al darle clic" --- */
     function cdAbrirLightbox() {
       if (!cdImagenCargada) {
-        alert('Primero sube una imagen para ver cómo se vería en grande.');
+        AdminUI.error('Primero sube una imagen para ver cómo se vería en grande.');
         return;
       }
       document.getElementById('cd-lightbox-img').src = cdPreviewImg.src;
@@ -670,16 +640,18 @@
         .then(res => res.json().then(data => ({ ok: res.ok, data })))
         .then(({ ok, data }) => {
           if (!ok) {
-            alert('❌ ' + (data.error || 'Ocurrió un error al activar.'));
+            AdminUI.error('' + (data.error || 'Ocurrió un error al activar.'));
             btn.disabled = false;
             btn.classList.remove('is-loading');
             return;
           }
-          alert('✅ ¡Anuncio activado y publicado!');
-          location.reload();
+          cerrarModalActivar();
+          btn.disabled = false;
+          btn.classList.remove('is-loading');
+          return AdminUI.refrescar('¡Anuncio activado y publicado!');
         })
         .catch(() => {
-          alert('❌ Ocurrió un error de conexión.');
+          AdminUI.error('Ocurrió un error de conexión.');
           btn.disabled = false;
           btn.classList.remove('is-loading');
         });
@@ -696,10 +668,10 @@
       })
         .then(res => res.json())
         .then(data => {
-          if (!data.ok) { alert('❌ Ocurrió un error.'); return; }
-          location.reload();
+          if (!data.ok) { AdminUI.error('Ocurrió un error.'); return; }
+          return AdminUI.refrescar('Listo ✔');
         })
-        .catch(() => alert('❌ Ocurrió un error de conexión.'));
+        .catch(() => AdminUI.error('Ocurrió un error de conexión.'));
     }
 
     document.querySelectorAll('.js-logout').forEach(btn => {

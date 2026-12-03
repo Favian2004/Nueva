@@ -59,6 +59,23 @@ return [
         // Apaga el moderador automático sin tener que borrar código,
         // por si algún día hay que desactivarlo rápido en producción.
         'moderacion_activa' => env('OPENAI_MODERACION_ACTIVA', true),
+
+        // Revisión de imágenes de identidad (INE / selfie / foto de perfil).
+        // Apaga toda la revisión de contenido (quedan solo las comprobaciones del archivo).
+        'validar_documentos' => env('OPENAI_VALIDAR_DOCUMENTOS', true),
+        // true = si no se puede revisar la imagen, NO se acepta (recomendado).
+        // false = se deja pasar y el administrador la revisa a mano.
+        'validacion_estricta' => env('OPENAI_VALIDACION_ESTRICTA', true),
+        // Solo si usas VALIDADOR_IMAGENES=openai (de paga).
+        'vision_model' => env('OPENAI_VISION_MODEL', 'gpt-4o-mini'),
     ],
+
+    // Lectura de la INE con OCR (gratis). La llave va en el .env, nunca aquí.
+    'ocrspace' => [
+        'key' => env('OCRSPACE_API_KEY'),
+    ],
+
+    // 'ocr' (gratis, por defecto) o 'openai' (IA con visión, de paga).
+    'validador_imagenes' => env('VALIDADOR_IMAGENES', 'ocr'),
 
 ];

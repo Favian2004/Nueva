@@ -8,8 +8,10 @@ use App\Models\DocumentoVerificacion;
 use App\Models\Localidad;
 use App\Models\Servicio;
 use App\Models\Usuario;
+use App\Services\DocumentosSeguros;
 use App\Services\EstadisticasPerfilService;
 use App\Services\ModeracionService;
+use App\Services\ValidadorDocumento;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
@@ -55,7 +57,7 @@ class UsuarioProfileController extends Controller
         ]);
     }
 
-    public function update(Request $request, ModeracionService $moderacion)
+    public function update(Request $request, ModeracionService $moderacion, ValidadorDocumento $validador)
     {
         $usuario = Usuario::findOrFail(Auth::id());
 
@@ -76,6 +78,11 @@ class UsuarioProfileController extends Controller
         );
         if ($revision['flagged']) {
             return response()->json(['ok' => false, 'message' => $revision['mensaje']], 422);
+        }
+
+        // La foto de perfil debe ser una foto real de una persona (no logos, comida, objetos...).
+        if ($respuesta = $validador->respuestaSiInvalidaImagen($request, ValidadorDocumento::PERFIL, 'foto')) {
+            return $respuesta;
         }
 
         $usuario->nombre = $request->input('nombre');
@@ -121,7 +128,7 @@ class UsuarioProfileController extends Controller
         return response()->json(['ok' => true, 'creada' => !$tieneContrasenaYa]);
     }
 
-    public function uploadDocumento(Request $request, $tipo, ModeracionService $moderacion)
+    public function uploadDocumento(Request $request, $tipo, ModeracionService $moderacion, ValidadorDocumento $validador)
     {
         $request->validate([
             'archivo' => 'required|image|max:4096',
@@ -131,14 +138,19 @@ class UsuarioProfileController extends Controller
             return response()->json(['ok' => false, 'error' => 'Tipo de documento inválido.'], 422);
         }
 
-        // Un documento ya aprobado no se puede reemplazar.
-        $yaAprobado = DocumentoVerificacion::where('usuario_id', Auth::id())
+        // Una vez enviado, el documento YA NO se puede cambiar (ni mientras está en revisión ni
+        // después de aprobado). Solo si el administrador lo rechazó se permite subir otro.
+        $existente = DocumentoVerificacion::where('usuario_id', Auth::id())
             ->where('tipo_documento', $tipo)
             ->whereNull('indice')
-            ->where('estado', 'aprobado')
-            ->exists();
-        if ($yaAprobado) {
-            return response()->json(['ok' => false, 'message' => 'Este documento ya fue verificado y no se puede cambiar.'], 403);
+            ->first();
+        if ($existente && in_array($existente->estado, ['pendiente', 'aprobado'], true)) {
+            return response()->json([
+                'ok' => false,
+                'message' => $existente->estado === 'aprobado'
+                    ? 'Este documento ya fue verificado y no se puede cambiar.'
+                    : 'Este documento ya fue enviado y está en revisión, por eso no se puede cambiar. Si el administrador lo rechaza, podrás subir otro.',
+            ], 403);
         }
 
         $revision = $moderacion->revisar(null, $request->file('archivo'));
@@ -146,27 +158,58 @@ class UsuarioProfileController extends Controller
             return response()->json(['ok' => false, 'message' => $revision['mensaje']], 422);
         }
 
-        // El archivo se guarda con un prefijo único + el nombre original (limpio),
-        // así en el perfil se puede mostrar cómo se llama: "xxxx__mi-ine.jpg" -> "mi-ine.jpg".
+        // Debe ser de verdad una INE (o una selfie con identificación). El otro documento
+        // (INE <-> selfie) se pasa para detectar que no suban la misma foto dos veces.
+        $otro = DocumentoVerificacion::where('usuario_id', Auth::id())
+            ->where('tipo_documento', $tipo === 'ine' ? 'selfie' : 'ine')
+            ->whereNull('indice')
+            ->first();
+
+        // El otro documento está cifrado: se saca una copia temporal solo para compararla y se borra al terminar.
+        $otroTemporal = DocumentosSeguros::copiaTemporal($otro?->archivo);
+        try {
+            $respuesta = $validador->respuestaSiInvalidaImagen(
+                $request,
+                $tipo === 'ine' ? ValidadorDocumento::INE : ValidadorDocumento::SELFIE,
+                'archivo',
+                $otroTemporal ?? $otro?->archivo
+            );
+        } finally {
+            DocumentosSeguros::borrarTemporal($otroTemporal);
+        }
+        if ($respuesta) {
+            return $respuesta;
+        }
+
+        // El nombre original se conserva solo para mostrarlo en el perfil ("xxxx__mi-ine.jpg" -> "mi-ine.jpg").
+        // La extensión se saca del CONTENIDO real de la imagen, nunca del nombre que manda el usuario.
         $archivo   = $request->file('archivo');
-        $extension = strtolower($archivo->getClientOriginalExtension() ?: $archivo->extension() ?: 'jpg');
+        $extension = strtolower((string) $archivo->extension());
+        $extension = $extension === 'jpeg' ? 'jpg' : $extension;
+        if (!in_array($extension, ['jpg', 'png', 'webp', 'gif'], true)) {
+            $extension = 'jpg';
+        }
         $limpio    = \Illuminate\Support\Str::limit(
             \Illuminate\Support\Str::slug(pathinfo($archivo->getClientOriginalName(), PATHINFO_FILENAME)),
             40,
             ''
         ) ?: $tipo;
-        $nombre = $limpio . '.' . $extension;
+        $nombre    = $limpio . '.' . $extension;
+        $guardado  = \Illuminate\Support\Str::random(24) . '__' . $nombre;
 
-        $ruta = '/storage/' . $archivo->storeAs(
-            'documentos',
-            \Illuminate\Support\Str::random(10) . '__' . $nombre,
-            'public'
-        );
+        // Se guarda CIFRADO y en carpeta privada (no hay enlace público). Ver DocumentosSeguros.
+        DocumentosSeguros::guardar($archivo->getRealPath(), $guardado);
+        $ruta = DocumentosSeguros::urlDe($guardado);
+
+        $archivoAnterior = $existente?->archivo; // solo existe si el admin lo había rechazado
 
         DocumentoVerificacion::updateOrCreate(
             ['usuario_id' => Auth::id(), 'tipo_documento' => $tipo, 'indice' => null],
             ['archivo' => $ruta, 'estado' => 'pendiente']
         );
+
+        // El archivo rechazado que se reemplazó ya no sirve: se borra para no dejar copias.
+        DocumentosSeguros::borrar($archivoAnterior);
 
         // Si la verificación estaba rechazada, al volver a subir un documento la cuenta
         // regresa a "pendiente" para que el administrador la vuelva a revisar.

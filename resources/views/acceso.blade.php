@@ -461,22 +461,17 @@
                             </a>
                         </li>
 
-                        <li class="nav-item">
-                            <a class="nav-link" href="/terminos">
-                                <i class="bi bi-file-text me-1"></i> Términos y Condiciones
-                            </a>
-                        </li>
-
-                        <li class="nav-item">
-                            <a class="nav-link" href="/acerca-de">
-                                <i class="bi bi-info-circle me-1"></i> Acerca de
-                            </a>
-                        </li>
-
 
                         <li class="nav-item">
                             <a class="nav-link active" href="/acceso">
                                 <i class="bi bi-person-circle me-1"></i> Acceso
+                            </a>
+                        </li>
+
+
+                        <li class="nav-item">
+                            <a class="nav-link" href="/acerca-de">
+                                <i class="bi bi-info-circle me-1"></i> Acerca de
                             </a>
                         </li>
 
@@ -623,7 +618,7 @@
                             <div class="form-check mb-4">
                                 <input class="form-check-input" type="checkbox" name="terminos" id="checkTerminos" required>
                                 <label class="form-check-label" for="checkTerminos" style="color:#fff; font-size:13.5px;">
-                                    He leído y acepto los <a href="/terminos" target="_blank" style="color:#123B70; font-weight:700;" text-decoration:underline;">Términos y Condiciones</a>
+                                    He leído y acepto los <a href="/terminos" target="_blank" style="color:#123B70; font-weight:700;" text-decoration:underline;">Términos y Condiciones</a> y el <a href="/privacidad" target="_blank" style="color:#123B70; font-weight:700;">Aviso de Privacidad</a>
                                 </label>
                             </div>
 
@@ -684,11 +679,12 @@
                         <h5 class="text-white mb-3">Navegación</h5>
                         <ul class="list-unstyled">
                             <li><a href="/">Inicio</a></li>
-                            <li><a href="/terminos">Términos</a></li>
-                            <li><a href="/acerca-de">Acerca de</a></li>
                             <li><a href="/acceso">Acceso</a></li>
+                            <li><a href="/acerca-de">Acerca de</a></li>
                             <li><a href="/servicio-cliente">Servicio al cliente</a></li>
-                        </ul>
+                            <li><a href="/terminos">Términos y condiciones</a></li>
+                            <li><a href="/privacidad">Aviso de privacidad</a></li>
+                          </ul>
                     </div>
 
                     <!-- Contacto -->

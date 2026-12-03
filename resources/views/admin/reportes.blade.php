@@ -39,6 +39,7 @@
   </style>
 
   <link rel="stylesheet" href="{{ asset('assets/admin/css/theme-conectaya-admin.css') }}">
+  <link rel="stylesheet" href="{{ asset('assets/admin/css/admin-pro.css') }}">
 </head>
 
 <body>
@@ -84,84 +85,7 @@
         </div>
       </div>
     </nav>
-    <aside class="aside is-placed-left is-expanded">
-      <div class="aside-tools">
-        <div class="aside-tools-label">
-          <span><b>Empleabilidad</b> Zacapoaxtla</span>
-        </div>
-      </div>
-      <div class="menu is-menu-main">
-        <p class="menu-label">Panel</p>
-        <ul class="menu-list">
-          <li>
-            <a href="/admin" class="has-icon">
-              <span class="icon"><i class="mdi mdi-desktop-mac"></i></span>
-              <span class="menu-item-label">Dashboard</span>
-            </a>
-          </li>
-          <li>
-            <a href="/admin/usuarios" class="has-icon">
-              <span class="icon"><i class="mdi mdi-account-multiple"></i></span>
-              <span class="menu-item-label">Usuarios</span>
-            </a>
-          </li>
-          <li>
-            <a href="/admin/vacantes" class="has-icon">
-              <span class="icon"><i class="mdi mdi-briefcase-search"></i></span>
-              <span class="menu-item-label">Vacantes</span>
-            </a>
-          </li>
-          <li>
-            <a href="/admin/postulaciones" class="has-icon">
-              <span class="icon"><i class="mdi mdi-account-arrow-right"></i></span>
-              <span class="menu-item-label">Postulaciones</span>
-            </a>
-          </li>
-          <li>
-            <a href="/admin/servicios" class="has-icon">
-              <span class="icon"><i class="mdi mdi-hammer-wrench"></i></span>
-              <span class="menu-item-label">Servicios</span>
-            </a>
-          </li>
-          <li>
-            <a href="/admin/contrataciones" class="has-icon">
-              <span class="icon"><i class="mdi mdi-handshake"></i></span>
-              <span class="menu-item-label">Contrataciones</span>
-            </a>
-          </li>
-          <li>
-            <a href="/admin/reportes" class="has-icon">
-              <span class="icon"><i class="mdi mdi-alert-octagon"></i></span>
-              <span class="menu-item-label">Reportes</span>
-            </a>
-          </li>
-          <li>
-            <a href="/admin/testimonios" class="has-icon">
-              <span class="icon"><i class="mdi mdi-comment-quote"></i></span>
-              <span class="menu-item-label">Testimonios</span>
-            </a>
-          </li>
-          <li>
-            <a href="/admin/categorias" class="has-icon">
-              <span class="icon"><i class="mdi mdi-shape"></i></span>
-              <span class="menu-item-label">Categorías</span>
-            </a>
-          </li>
-          <li>
-            <a href="/admin/municipios" class="has-icon">
-              <span class="icon"><i class="mdi mdi-map-marker"></i></span>
-              <span class="menu-item-label">Municipios</span>
-            </a>
-          </li>
-          <li>
-            <a href="/admin/anuncios" class="has-icon">
-              <span class="icon"><i class="mdi mdi-bullhorn"></i></span>
-              <span class="menu-item-label">Anuncios</span>
-            </a>
-          </li>
-        </ul>
-      </div>
-    </aside>
+@include('admin.partials.sidebar')
     <section class="section is-title-bar">
       <div class="level">
         <div class="level-left">
@@ -262,6 +186,7 @@
                         data-motivo="{{ $r->motivo }}"
                         data-descripcion="{{ $r->descripcion ?? 'Sin descripción adicional' }}"
                         data-estado="{{ $r->estado }}"
+                        data-publicacion="{{ json_encode($r->publicacion_reportada, JSON_UNESCAPED_UNICODE) }}"
                         data-usuario-reportado-id="{{ $r->usuario_reportado_id }}"
                       >
                         <span class="icon"><i class="mdi mdi-eye"></i></span>
@@ -374,6 +299,7 @@
   </div>
 
   <script type="text/javascript" src="{{ asset('assets/admin/js/main.min.js') }}"></script>
+<script src="{{ asset('assets/admin/js/admin-pro.js') }}"></script>
   <script>
     const badgeReporte = { pendiente: 'is-warning', revisado: 'is-info', resuelto: 'is-success', descartado: 'is-grey-dark' };
 
@@ -382,10 +308,22 @@
       const d = btn.dataset;
       document.getElementById('modal-reporte-id').value = d.reporteId;
       document.getElementById('modal-reporte-usuario-id').value = d.usuarioReportadoId || '';
+      let pub = null;
+      try { pub = JSON.parse(d.publicacion || 'null'); } catch (e) {}
+      const fila = (t, v) => v ? `<p style="margin:2px 0;"><b>${t}:</b> ${AdminUI.esc(v)}</p>` : '';
+      const bloquePub = pub
+        ? `<div style="border:2px solid #f0a000; border-radius:12px; padding:14px 16px; margin-top:16px; background:#fffdf5;">
+             <div style="font-size:.75rem; color:#9c6d00; text-transform:uppercase; letter-spacing:.03em; margin-bottom:8px;"><i class="mdi mdi-file-document-alert"></i> Lo que publicó (para validar el reporte)</div>
+             ${pub.imagen ? `<img src="${AdminUI.esc(pub.imagen)}" style="max-width:100%; max-height:220px; border-radius:8px; margin-bottom:10px; object-fit:cover;">` : ''}
+             <p style="font-size:1.05rem; margin:0 0 6px;"><strong>${AdminUI.esc(pub.titulo)}</strong> <span class="tag is-light">${AdminUI.esc(pub.estado)}</span></p>
+             ${fila('Categoría', pub.categoria)}${fila('Ubicación', pub.ubicacion)}${fila('Precio / salario', pub.precio)}${fila('Teléfono', pub.telefono)}${fila('WhatsApp', pub.whatsapp)}${fila('Publicada', pub.fecha)}
+             <p style="white-space:pre-line; line-height:1.5; color:#333; margin-top:8px;">${AdminUI.esc(pub.descripcion || 'Sin descripción.')}</p>
+           </div>`
+        : `<div style="border:2px dashed #ccc; border-radius:12px; padding:14px 16px; margin-top:16px; color:#777;"><i class="mdi mdi-delete-alert"></i> La publicación reportada ya no existe (fue eliminada).</div>`;
       document.getElementById('modal-reporte-body').innerHTML = `
       <div style="display:flex; gap:10px; margin-bottom:16px;">
-        <span class="tag is-info is-light">${d.tipo}</span>
-        <span class="tag ${badgeReporte[d.estado]}">${d.estado}</span>
+        <span class="tag is-info is-light">${AdminUI.esc(d.tipo)}</span>
+        <span class="tag ${badgeReporte[d.estado]}">${AdminUI.esc(d.estado)}</span>
       </div>
 
       <div style="background:#f8fafc; border-radius:12px; padding:14px 16px; margin-bottom:16px; display:grid; grid-template-columns:1fr 1fr; gap:14px;">
@@ -393,25 +331,26 @@
           <div style="font-size:.75rem; color:#888; text-transform:uppercase; letter-spacing:.03em;">
             <i class="mdi mdi-account-alert"></i> Reportado por
           </div>
-          <strong>${d.reporta}</strong>
+          <strong>${AdminUI.esc(d.reporta)}</strong>
         </div>
         <div>
           <div style="font-size:.75rem; color:#888; text-transform:uppercase; letter-spacing:.03em;">
             <i class="mdi mdi-account-off"></i> Usuario reportado
           </div>
-          <strong>${d.reportado}</strong>
+          <strong>${AdminUI.esc(d.reportado)}</strong>
         </div>
       </div>
 
       <h3 style="font-size:.85rem; color:#888; text-transform:uppercase; letter-spacing:.03em; margin-bottom:4px;">
         <i class="mdi mdi-alert-octagon-outline"></i> Motivo
       </h3>
-      <p style="margin-bottom:16px; font-weight:600;">${d.motivo}</p>
+      <p style="margin-bottom:16px; font-weight:600;">${AdminUI.esc(d.motivo)}</p>
 
       <h3 style="font-size:.85rem; color:#888; text-transform:uppercase; letter-spacing:.03em; margin-bottom:4px;">
         <i class="mdi mdi-text-box-outline"></i> Descripción
       </h3>
-      <p style="line-height:1.6; color:#333;">${d.descripcion || '<span style="color:#aaa;">Sin descripción adicional.</span>'}</p>
+      <p style="line-height:1.6; color:#333;">${d.descripcion ? AdminUI.esc(d.descripcion) : '<span style="color:#aaa;">Sin descripción adicional.</span>'}</p>
+      ${bloquePub}
       `;
       document.getElementById('modal-reporte').classList.add('is-active');
     }
@@ -429,15 +368,15 @@
         .then(res => {
           if (!res.ok) throw new Error();
           document.getElementById('modal-reporte').classList.remove('is-active');
-          location.reload();
+          return AdminUI.refrescar('Listo ✔');
         })
-        .catch(() => alert('Ocurrió un error al actualizar el reporte. Intenta de nuevo.'));
+        .catch(() => AdminUI.error('Ocurrió un error al actualizar el reporte. Intenta de nuevo.'));
     }
 
     function suspenderDesdeReporte() {
       const id = document.getElementById('modal-reporte-id').value;
       const usuarioId = document.getElementById('modal-reporte-usuario-id').value;
-      if (!usuarioId) { alert('Este reporte no está asociado a un usuario.'); return; }
+      if (!usuarioId) { AdminUI.error('Este reporte no está asociado a un usuario.'); return; }
 
       fetch(`/admin/reportes/${id}/suspender-usuario`, {
         method: 'PATCH',
@@ -446,9 +385,9 @@
         .then(res => {
           if (!res.ok) throw new Error();
           document.getElementById('modal-reporte').classList.remove('is-active');
-          location.reload();
+          return AdminUI.refrescar('Listo ✔');
         })
-        .catch(() => alert('Ocurrió un error al suspender la cuenta. Intenta de nuevo.'));
+        .catch(() => AdminUI.error('Ocurrió un error al suspender la cuenta. Intenta de nuevo.'));
     }
 
     // ===== Filtro (filtra las filas ya renderizadas) =====

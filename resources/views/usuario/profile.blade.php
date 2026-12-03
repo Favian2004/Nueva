@@ -171,6 +171,7 @@
                 <div class="mt-3">
                   <button id="uploadPhotoBtn" class="button is-small btn-outline-orange"><i class="mdi mdi-camera"></i> Cambiar foto</button>
                   <input type="file" id="photoInput" accept="image/*" style="display: none;">
+                  <p class="help mt-2">Foto real tuya, de frente y con el rostro visible.</p>
                 </div>
                 <hr>
                 <div class="info-row"><i class="mdi mdi-email"></i> <span id="displayEmailStatic">{{ $usuario->email }}</span></div>
@@ -542,7 +543,7 @@
                 <span class="doc-ico"><i class="mdi mdi-card-account-details"></i></span>
                 <div class="doc-info">
                   <strong>Identificación oficial (INE)</strong>
-                  <small>Sube una foto clara y legible de tu INE.</small>
+                  <small>Sube una foto clara y legible del <b>frente</b> de tu INE (donde sale tu foto), sin reflejos ni orillas cortadas.</small>
                 </div>
               </div>
               <div class="doc-estado">
@@ -554,8 +555,8 @@
                 <img id="thumbIne" class="doc-thumb" alt="" onerror="this.style.display='none'" @if($docIne) src="{{ $docIne->archivo }}" @endif>
                 <span class="doc-file-name" id="nameIne"><i class="mdi mdi-paperclip"></i> {{ $nombreDoc($docIne) }}</span>
               </div>
-              @if($docIne && $docIne->estado === 'aprobado')
-                <p class="doc-ok"><i class="mdi mdi-shield-check"></i> Documento verificado. Ya no necesitas cambiarlo.</p>
+              @if($docIne && in_array($docIne->estado, ['pendiente', 'aprobado'], true))
+                <p class="doc-ok"><i class="mdi mdi-shield-check"></i> {{ $docIne->estado === 'aprobado' ? 'Documento verificado. Ya no necesitas cambiarlo.' : 'Documento enviado. Está en revisión y ya no se puede cambiar.' }}</p>
               @else
               <div class="doc-actions doc-actions-2">
                 <button type="button" id="btnIne" class="button is-small btn-outline-orange" onclick="document.getElementById('inputIne').click()"><i class="mdi mdi-upload"></i>&nbsp;{{ $docIne ? 'Cambiar archivo' : 'Subir archivo' }}</button>
@@ -572,7 +573,7 @@
                 <span class="doc-ico"><i class="mdi mdi-face-recognition"></i></span>
                 <div class="doc-info">
                   <strong>Selfie con identificación</strong>
-                  <small>Tómate una foto sosteniendo tu INE junto a tu cara.</small>
+                  <small>Tómate una foto de frente, con tu rostro visible, sosteniendo tu INE junto a tu cara.</small>
                 </div>
               </div>
               <div class="doc-estado">
@@ -584,8 +585,8 @@
                 <img id="thumbSelfie" class="doc-thumb" alt="" onerror="this.style.display='none'" @if($docSelfie) src="{{ $docSelfie->archivo }}" @endif>
                 <span class="doc-file-name" id="nameSelfie"><i class="mdi mdi-paperclip"></i> {{ $nombreDoc($docSelfie) }}</span>
               </div>
-              @if($docSelfie && $docSelfie->estado === 'aprobado')
-                <p class="doc-ok"><i class="mdi mdi-shield-check"></i> Documento verificado. Ya no necesitas cambiarlo.</p>
+              @if($docSelfie && in_array($docSelfie->estado, ['pendiente', 'aprobado'], true))
+                <p class="doc-ok"><i class="mdi mdi-shield-check"></i> {{ $docSelfie->estado === 'aprobado' ? 'Documento verificado. Ya no necesitas cambiarlo.' : 'Documento enviado. Está en revisión y ya no se puede cambiar.' }}</p>
               @else
               <div class="doc-actions">
                 <button type="button" id="btnSelfie" class="button is-small btn-outline-orange" onclick="abrirCamara('selfie')"><i class="mdi mdi-camera"></i>&nbsp;{{ $docSelfie ? 'Volver a tomar la foto' : 'Tomar foto' }}</button>
@@ -613,7 +614,7 @@
               </div>
             </div>
 
-            <div class="notification is-info is-light mt-4"><i class="mdi mdi-information"></i> Los documentos verificados te darán la insignia "Verificado" y mayor confianza. Un administrador los revisa manualmente.</div>
+            <div class="notification is-info is-light mt-4"><i class="mdi mdi-information"></i> Los documentos verificados te darán la insignia "Verificado" y mayor confianza. Un administrador los revisa manualmente. Antes, una revisión automática comprueba que las imágenes sean lo que se pide: se lee el texto de la INE para confirmar que sea una credencial para votar y se verifica que en la selfie y en la foto de perfil aparezca un rostro. Más información en el <a href="/privacidad" target="_blank">Aviso de privacidad</a>.</div>
           </div>
         </div>
       </div>
@@ -669,12 +670,15 @@
     }
   }
 
+  let _toastTimer = null;
   function mostrarToast(msg, type) {
     let toast = document.getElementById('profileToast');
     toast.textContent = msg;
     toast.className = `notification ${type}`;
     toast.style.display = 'block';
-    setTimeout(() => { toast.style.display = 'none'; }, 3000);
+    clearTimeout(_toastTimer);
+    // Los avisos de error (por ejemplo "no parece una INE") duran más para alcanzar a leerlos.
+    _toastTimer = setTimeout(() => { toast.style.display = 'none'; }, type === 'is-danger' ? 9000 : 3000);
   }
 
   // ===== Guardar información personal (guarda de verdad en la base de datos) =====
@@ -725,9 +729,13 @@
             msg = Object.values(data.errors).flat().join(' ');
           }
           mostrarToast('❌ ' + msg, 'is-danger');
+          // Si la foto fue rechazada, se quita la vista previa para no dejar creer que ya se guardó.
+          if (data.campo === 'foto') restaurarAvatar();
           return;
         }
         mostrarToast('✅ Perfil actualizado correctamente', 'is-success');
+        // La foto ya quedó guardada: este es ahora el "estado inicial" del avatar.
+        if (fotoPendiente) { fotoPendiente = null; photoInput.value = ''; avatarInicial.fondo = avatarCircle.style.backgroundImage; avatarInicial.texto = avatarCircle.textContent; }
         window.dispatchEvent(new Event('ntf:actualizar')); // la campana quita o acorta el aviso de "completa tu perfil"
         document.getElementById('displayEmailStatic').textContent = data.usuario.email;
         document.getElementById('displayPhoneStatic').textContent = data.usuario.telefono || 'Sin teléfono';
@@ -787,10 +795,24 @@
   const uploadBtn = document.getElementById('uploadPhotoBtn');
   const photoInput = document.getElementById('photoInput');
   const avatarCircle = document.getElementById('avatarCircle');
+  const avatarInicial = { fondo: avatarCircle.style.backgroundImage, texto: avatarCircle.textContent };
+  function restaurarAvatar() {
+    fotoPendiente = null;
+    photoInput.value = '';
+    avatarCircle.style.backgroundImage = avatarInicial.fondo;
+    avatarCircle.textContent = avatarInicial.texto;
+  }
   uploadBtn.addEventListener('click', () => photoInput.click());
-  photoInput.addEventListener('change', (e) => {
+  photoInput.addEventListener('change', async (e) => {
     const file = e.target.files[0];
     if (file) {
+      mostrarToast('🔎 Revisando tu foto…', 'is-info');
+      const problema = await revisarRostro(file, 'perfil');
+      if (problema) {
+        restaurarAvatar();
+        mostrarToast('❌ ' + problema, 'is-danger');
+        return;
+      }
       fotoPendiente = file;
       const reader = new FileReader();
       reader.onload = function (ev) {
@@ -803,6 +825,74 @@
       reader.readAsDataURL(file);
     }
   });
+
+  // ===== Revisión de rostro en el navegador (selfie y foto de perfil) =====
+  // Se descarga una sola vez un detector de rostros pequeño (gratis, corre en el teléfono/computadora de la
+  // persona; la foto NO se envía a ningún lado para esta revisión). Si no se puede cargar (sin internet,
+  // bloqueador, navegador viejo) NO se bloquea al usuario: la revisión sigue en el servidor y la hace el administrador.
+  const FACE_LIB = 'https://cdn.jsdelivr.net/npm/@vladmandic/face-api@1.7.12/dist/face-api.js';
+  const FACE_MODELOS = 'https://cdn.jsdelivr.net/npm/@vladmandic/face-api@1.7.12/model/';
+  let detectorRostro = null;
+
+  function cargarDetectorRostro() {
+    if (detectorRostro) return detectorRostro;
+    detectorRostro = new Promise((resolve, reject) => {
+      const s = document.createElement('script');
+      s.src = FACE_LIB;
+      s.async = true;
+      s.onload = () => window.faceapi.nets.tinyFaceDetector.loadFromUri(FACE_MODELOS).then(() => resolve(window.faceapi)).catch(reject);
+      s.onerror = reject;
+      document.head.appendChild(s);
+    }).catch(err => { detectorRostro = null; throw err; });
+    return detectorRostro;
+  }
+
+  function imagenParaDeteccion(file) {
+    return new Promise((resolve, reject) => {
+      const url = URL.createObjectURL(file);
+      const img = new Image();
+      img.onload = () => {
+        const escala = Math.min(1, 640 / Math.max(img.naturalWidth, img.naturalHeight));
+        const c = document.createElement('canvas');
+        c.width = Math.max(1, Math.round(img.naturalWidth * escala));
+        c.height = Math.max(1, Math.round(img.naturalHeight * escala));
+        c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+        URL.revokeObjectURL(url);
+        resolve(c);
+      };
+      img.onerror = () => { URL.revokeObjectURL(url); reject(new Error('imagen')); };
+      img.src = url;
+    });
+  }
+
+  // Devuelve un mensaje de error (la foto no sirve) o null (sirve, o no se pudo revisar).
+  async function revisarRostro(file, tipo) {
+    try {
+      const revisar = async () => {
+        const [faceapi, canvas] = await Promise.all([cargarDetectorRostro(), imagenParaDeteccion(file)]);
+        const caras = await faceapi.detectAllFaces(canvas, new faceapi.TinyFaceDetectorOptions({ inputSize: 416, scoreThreshold: 0.5 }));
+        const area = c => (c.box.width * c.box.height) / (canvas.width * canvas.height);
+        const lista = caras.map(c => ({ score: c.score, area: area(c) })).sort((a, b) => b.area - a.area);
+        return lista;
+      };
+      const lista = await Promise.race([revisar(), new Promise((_, rej) => setTimeout(() => rej(new Error('tiempo')), 25000))]);
+
+      if (!lista.length) {
+        return tipo === 'selfie'
+          ? 'No se ve tu rostro. Tómate una selfie de frente, con buena luz y sosteniendo tu INE junto a tu cara.'
+          : 'No se ve tu rostro en la foto. Sube una foto tuya de frente y con buena luz (no logos, dibujos ni objetos).';
+      }
+      if (lista[0].area < (tipo === 'selfie' ? 0.02 : 0.03)) {
+        return 'Tu rostro se ve muy pequeño o lejos. Acércate más a la cámara.';
+      }
+      if (tipo === 'perfil' && lista[1] && lista[1].score >= 0.6 && lista[1].area >= lista[0].area * 0.4) {
+        return 'En la foto de perfil debes salir solo tú. Sube una foto donde aparezca una sola persona.';
+      }
+      return null;
+    } catch (e) {
+      return null;
+    }
+  }
 
   // ===== Subir documentos de verificación (guarda de verdad) =====
   // Marca el documento como "✓ Archivo subido" y muestra cómo se llama,
@@ -822,10 +912,17 @@
     if (lbl) lbl.appendChild(document.createTextNode(nombre));
     const img = document.getElementById('thumb' + k);
     if (img && vistaUrl) { img.style.display = ''; img.src = vistaUrl; }
+    // Una vez enviado ya no se puede cambiar: se quitan los botones y se avisa.
     const btn = document.getElementById('btn' + k);
-    if (btn) btn.innerHTML = tipo === 'ine'
-      ? '<i class="mdi mdi-upload"></i>&nbsp;Cambiar archivo'
-      : '<i class="mdi mdi-camera"></i>&nbsp;Volver a tomar la foto';
+    const acciones = btn ? btn.closest('.doc-actions') : null;
+    if (acciones && !acciones.dataset.bloqueado) {
+      acciones.dataset.bloqueado = '1';
+      acciones.style.display = 'none';
+      const aviso = document.createElement('p');
+      aviso.className = 'doc-ok';
+      aviso.innerHTML = '<i class="mdi mdi-shield-check"></i> Documento enviado. Está en revisión y ya no se puede cambiar.';
+      acciones.parentNode.insertBefore(aviso, acciones.nextSibling);
+    }
   }
 
   // Muestra / quita el estado "Subiendo…" del documento (etiqueta + botones bloqueados).
@@ -838,7 +935,7 @@
       if (tag) {
         _tagAntes[k] = { html: tag.innerHTML, clase: tag.className };
         tag.className = 'tag is-info';
-        tag.innerHTML = '<span class="doc-spin"></span>Subiendo… no cierres esta página';
+        tag.innerHTML = '<span class="doc-spin"></span>Subiendo y revisando… no cierres esta página';
       }
       botones.forEach(b => { b.classList.add('is-subiendo'); b.disabled = true; });
     } else {
@@ -881,8 +978,12 @@
     estadoSubiendo(tipo, true);
     let fallo = true;
 
-    reducirImagen(file).then(listo => {
+    reducirImagen(file).then(async listo => {
       file = listo;
+      if (tipo === 'selfie') {
+        const problema = await revisarRostro(file, 'selfie');
+        if (problema) { const err = new Error(problema); err.mensajeUsuario = problema; throw err; }
+      }
       const formData = new FormData();
       formData.append('archivo', file);
       return fetch(`/usuario/profile/documento/${tipo}`, {
@@ -906,7 +1007,7 @@
         window.dispatchEvent(new Event('ntf:actualizar')); // la campana acorta o quita el aviso de verificación
         marcarDocumentoSubido(tipo, data.nombre || file.name, URL.createObjectURL(file));
       })
-      .catch(() => mostrarToast('❌ Ocurrió un error al subir el documento.', 'is-danger'))
+      .catch(err => mostrarToast('❌ ' + ((err && err.mensajeUsuario) || 'Ocurrió un error al subir el documento.'), 'is-danger'))
       .finally(() => {
         if (fallo) restaurarEtiqueta(tipo);
         estadoSubiendo(tipo, false);

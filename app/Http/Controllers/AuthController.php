@@ -17,6 +17,20 @@ class AuthController extends Controller
 
     public function redirectToGoogle(Request $request)
     {
+        // La sesión (donde Socialite guarda el "state") es POR DIRECCIÓN: si la persona empieza en
+        // 127.0.0.1 y Google la regresa a localhost (o de www.sinteczate.com a sinteczate.com),
+        // el navegador no manda la misma cookie y falla con InvalidStateException; el segundo
+        // intento "sí funciona" porque ya quedó en la dirección buena. Por eso, si entró por una
+        // dirección distinta a la de GOOGLE_REDIRECT_URI, primero se le pasa a esa dirección.
+        $destino = parse_url((string) config('services.google.redirect'));
+        if (!empty($destino['host']) && strcasecmp($request->getHost(), $destino['host']) !== 0) {
+            $url = ($destino['scheme'] ?? 'https') . '://' . $destino['host']
+                . (isset($destino['port']) ? ':' . $destino['port'] : '')
+                . '/auth/google/redirect'
+                . ($request->getQueryString() ? '?' . $request->getQueryString() : '');
+            return redirect()->away($url);
+        }
+
         $driver = Socialite::driver('google');
 
         // Si esta persona ya entró antes con Google en este navegador, le decimos
@@ -49,6 +63,10 @@ class AuthController extends Controller
         } catch (\Exception $e) {
             \Illuminate\Support\Facades\Log::error('Fallo al iniciar sesión con Google: ' . $e->getMessage(), [
                 'excepcion' => get_class($e),
+                // Datos para ver de un vistazo si es un problema de dirección/sesión:
+                'host_actual' => request()->getHost(),
+                'host_en_GOOGLE_REDIRECT_URI' => parse_url((string) config('services.google.redirect'), PHP_URL_HOST),
+                'llego_cookie_de_sesion' => request()->hasCookie(config('session.cookie')),
             ]);
             return redirect('/acceso')->with('error', 'No se pudo iniciar sesión con Google. Intenta de nuevo.');
         }

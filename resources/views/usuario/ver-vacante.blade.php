@@ -140,6 +140,50 @@
     .fechas-box { background: #f8fafc; border-radius: 16px; padding: 16px 20px; margin-bottom: 1.5rem; }
     .fechas-box p { font-size: 14.5px; margin: 0 0 8px; color: #444; }
     .fechas-box p:last-child { margin-bottom: 0; }
+    /* ===== IMAGEN AMPLIABLE (clic para verla completa) ===== */
+    .img-wrap { position: relative; }
+    .detail-card .service-image.img-ampliable { cursor: zoom-in; }
+    /* Imagen más baja para que la información quede a la vista; completa se ve al dar clic */
+    .detail-card .service-image {
+      height: clamp(220px, 38vh, 380px);
+      object-fit: cover;
+      object-position: center;
+    }
+    @media (max-width: 768px) {
+      .detail-card .service-image { height: clamp(180px, 30vh, 260px); }
+    }
+    .img-zoom-hint {
+      position: absolute; right: 12px; bottom: 12px;
+      display: inline-flex; align-items: center; gap: 6px;
+      background: rgba(0,0,0,.55); color: #fff;
+      font-size: 12.5px; font-weight: 600;
+      padding: 6px 12px; border-radius: 999px;
+      pointer-events: none;
+    }
+    .lightbox {
+      display: none; position: fixed; inset: 0; z-index: 10000;
+      align-items: center; justify-content: center;
+      padding: 16px; background: rgba(0,0,0,.92);
+      cursor: zoom-out;
+    }
+    .lightbox.activo { display: flex; animation: lbAparece .18s ease-out; }
+    .lightbox img {
+      max-width: 100%; max-height: 100%;
+      width: auto; height: auto; object-fit: contain;
+      border-radius: 10px; box-shadow: 0 10px 40px rgba(0,0,0,.6);
+      touch-action: pinch-zoom; cursor: default;
+    }
+    .lightbox-cerrar {
+      position: fixed; top: 14px; right: 16px;
+      width: 44px; height: 44px; border-radius: 50%;
+      background: rgba(255,255,255,.18); border: 1.5px solid rgba(255,255,255,.4);
+      color: #fff; font-size: 28px; line-height: 1; cursor: pointer;
+      display: flex; align-items: center; justify-content: center;
+    }
+    .lightbox-cerrar:hover { background: rgba(255,255,255,.3); }
+    @keyframes lbAparece { from { opacity: 0; } to { opacity: 1; } }
+    .detail-card .service-image { height: clamp(200px, 34vh, 320px); }
+    @media (max-width: 768px) { .detail-card .service-image { height: clamp(170px, 28vh, 240px); } }
   </style>
   <link rel="stylesheet" href="{{ asset('assets/usuario/css/ads-widget.css') }}">
   <link rel="stylesheet" href="{{ asset('assets/usuario/css/theme-conectaya.css') }}">
@@ -204,7 +248,7 @@
     <div class="container">
 
       <div class="mb-4">
-        <a href="/usuario/empleador" class="back-button">
+        <a href="/usuario/empleador" class="back-button" id="volverVacantes">
           <span class="icon"><i class="mdi mdi-arrow-left"></i></span>
           <span>Volver a vacantes</span>
         </a>
@@ -212,7 +256,11 @@
 
       <!-- Tarjeta de detalle de la vacante -->
       <div class="detail-card">
-        <img class="service-image" src="{{ $vacante->imagen ?? asset('assets/usuario/img/services/frijol.jpg') }}" alt="{{ $vacante->titulo }}">
+        <div class="img-wrap">
+          <img id="imgServicio" class="service-image img-ampliable" src="{{ $vacante->imagen ?? asset('assets/usuario/img/services/frijol.jpg') }}" alt="{{ $vacante->titulo }}"
+            role="button" tabindex="0" aria-label="Ver la imagen completa">
+          <span class="img-zoom-hint"><i class="mdi mdi-arrow-expand-all"></i> Ver grande</span>
+        </div>
 
         <div class="detail-header">
           <h1>{{ $vacante->titulo }}</h1>
@@ -542,6 +590,56 @@
   .reporte-motivo-opcion { display: flex; align-items: center; gap: 8px; padding: 10px 12px; border: 1.5px solid #e5e7eb; border-radius: 10px; cursor: pointer; font-size: 13px; color: #444; }
   .reporte-motivo-opcion.selected { border-color: #ff7a18; background: #fff1e0; color: #ff7a18; font-weight: 700; }
 </style>
+
+<!-- VISOR DE IMAGEN A PANTALLA COMPLETA -->
+<div id="lightbox" class="lightbox" role="dialog" aria-modal="true" aria-label="Imagen ampliada">
+  <button type="button" class="lightbox-cerrar" id="lightboxCerrar" aria-label="Cerrar">&times;</button>
+  <img id="lightboxImg" src="" alt="{{ $vacante->titulo }}">
+</div>
+
+<script>
+  (function () {
+    // Imagen ampliable
+    var img = document.getElementById('imgServicio');
+    var box = document.getElementById('lightbox');
+    var big = document.getElementById('lightboxImg');
+    var cerrar = document.getElementById('lightboxCerrar');
+    if (img && box && big) {
+      var abrir = function () {
+        big.src = img.currentSrc || img.src;
+        box.classList.add('activo');
+        document.body.style.overflow = 'hidden';
+      };
+      var quitar = function () {
+        box.classList.remove('activo');
+        document.body.style.overflow = '';
+      };
+      img.addEventListener('click', abrir);
+      img.addEventListener('keydown', function (e) {
+        if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); abrir(); }
+      });
+      cerrar.addEventListener('click', function (e) { e.stopPropagation(); quitar(); });
+      box.addEventListener('click', function (e) { if (e.target !== big) quitar(); });
+      document.addEventListener('keydown', function (e) { if (e.key === 'Escape') quitar(); });
+    }
+
+    // "Volver a servicios": si venimos de esa lista, regresa sin recargarla
+    var a = document.getElementById('volverVacantes');
+    if (a) {
+      a.addEventListener('click', function (e) {
+        try {
+          if (document.referrer && history.length > 1) {
+            var r = new URL(document.referrer);
+            if (r.origin === location.origin && /^\/usuario\/(empleador|buscar-talento|mis-vacantes)/.test(r.pathname)) {
+              e.preventDefault();
+              history.back();
+            }
+          }
+        } catch (err) {}
+      });
+    }
+  })();
+</script>
 
 <script src="{{ \App\Support\Assets::usuarioMain() }}"></script>
 <script src="{{ asset('assets/usuario/js/ads-widget.js') }}"></script>

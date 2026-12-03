@@ -19,6 +19,7 @@
   </style>
 
   <link rel="stylesheet" href="{{ asset('assets/admin/css/theme-conectaya-admin.css') }}">
+  <link rel="stylesheet" href="{{ asset('assets/admin/css/admin-pro.css') }}">
 </head>
 
 <body>
@@ -64,84 +65,7 @@
         </div>
       </div>
     </nav>
-    <aside class="aside is-placed-left is-expanded">
-      <div class="aside-tools">
-        <div class="aside-tools-label">
-          <span><b>Empleabilidad</b> Zacapoaxtla</span>
-        </div>
-      </div>
-      <div class="menu is-menu-main">
-        <p class="menu-label">Panel</p>
-        <ul class="menu-list">
-          <li>
-            <a href="/admin" class="has-icon">
-              <span class="icon"><i class="mdi mdi-desktop-mac"></i></span>
-              <span class="menu-item-label">Dashboard</span>
-            </a>
-          </li>
-          <li>
-            <a href="/admin/usuarios" class="has-icon">
-              <span class="icon"><i class="mdi mdi-account-multiple"></i></span>
-              <span class="menu-item-label">Usuarios</span>
-            </a>
-          </li>
-          <li>
-            <a href="/admin/vacantes" class="has-icon">
-              <span class="icon"><i class="mdi mdi-briefcase-search"></i></span>
-              <span class="menu-item-label">Vacantes</span>
-            </a>
-          </li>
-          <li>
-            <a href="/admin/postulaciones" class="has-icon">
-              <span class="icon"><i class="mdi mdi-account-arrow-right"></i></span>
-              <span class="menu-item-label">Postulaciones</span>
-            </a>
-          </li>
-          <li>
-            <a href="/admin/servicios" class="has-icon">
-              <span class="icon"><i class="mdi mdi-hammer-wrench"></i></span>
-              <span class="menu-item-label">Servicios</span>
-            </a>
-          </li>
-          <li>
-            <a href="/admin/contrataciones" class="has-icon">
-              <span class="icon"><i class="mdi mdi-handshake"></i></span>
-              <span class="menu-item-label">Contrataciones</span>
-            </a>
-          </li>
-          <li>
-            <a href="/admin/reportes" class="has-icon">
-              <span class="icon"><i class="mdi mdi-alert-octagon"></i></span>
-              <span class="menu-item-label">Reportes</span>
-            </a>
-          </li>
-          <li>
-            <a href="/admin/testimonios" class="is-active router-link-active has-icon">
-              <span class="icon"><i class="mdi mdi-comment-quote"></i></span>
-              <span class="menu-item-label">Testimonios</span>
-            </a>
-          </li>
-          <li>
-            <a href="/admin/categorias" class="has-icon">
-              <span class="icon"><i class="mdi mdi-shape"></i></span>
-              <span class="menu-item-label">Categorías</span>
-            </a>
-          </li>
-          <li>
-            <a href="/admin/municipios" class="has-icon">
-              <span class="icon"><i class="mdi mdi-map-marker"></i></span>
-              <span class="menu-item-label">Municipios</span>
-            </a>
-          </li>
-          <li>
-            <a href="/admin/anuncios" class="has-icon">
-              <span class="icon"><i class="mdi mdi-bullhorn"></i></span>
-              <span class="menu-item-label">Anuncios</span>
-            </a>
-          </li>
-        </ul>
-      </div>
-    </aside>
+@include('admin.partials.sidebar')
     <section class="section is-title-bar">
       <div class="level">
         <div class="level-left">
@@ -277,10 +201,10 @@
       })
         .then(res => res.json())
         .then(data => {
-          if (!data.ok) { alert('❌ Ocurrió un error.'); return; }
-          location.reload();
+          if (!data.ok) { AdminUI.error('Ocurrió un error.'); return; }
+          return AdminUI.refrescar('Listo ✔');
         })
-        .catch(() => alert('❌ Ocurrió un error de conexión.'));
+        .catch(() => AdminUI.error('Ocurrió un error de conexión.'));
     }
 
     // ===== Eliminar =====
@@ -292,10 +216,10 @@
       })
         .then(res => res.json())
         .then(data => {
-          if (!data.ok) { alert('❌ Ocurrió un error.'); return; }
+          if (!data.ok) { AdminUI.error('Ocurrió un error.'); return; }
           btn.closest('tr').remove();
         })
-        .catch(() => alert('❌ Ocurrió un error de conexión.'));
+        .catch(() => AdminUI.error('Ocurrió un error de conexión.'));
     }
   </script>
 

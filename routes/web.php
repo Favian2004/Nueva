@@ -21,19 +21,25 @@ Route::get('/email/verify', [App\Http\Controllers\AuthController::class, 'verify
     ->middleware('auth')->name('verification.notice');
 
 Route::get('/email/verify/{id}/{hash}', [App\Http\Controllers\AuthController::class, 'verifyEmail'])
-    ->middleware(['auth', 'signed'])->name('verification.verify');
+    ->middleware(['signed', 'cache.headers:no_store;private'])->name('verification.verify');
 
 Route::post('/email/verification-notification', [App\Http\Controllers\AuthController::class, 'resendVerification'])
     ->middleware(['auth', 'throttle:6,1'])->name('verification.send');
 
-Route::get('/auth/google/redirect', [App\Http\Controllers\AuthController::class, 'redirectToGoogle']);
-Route::get('/auth/google/callback', [App\Http\Controllers\AuthController::class, 'handleGoogleCallback']);
-Route::get('/completar-registro-google', [App\Http\Controllers\AuthController::class, 'mostrarAceptarTerminosGoogle']);
-Route::post('/completar-registro-google', [App\Http\Controllers\AuthController::class, 'confirmarTerminosGoogle']);
+Route::middleware('cache.headers:no_store;private')->group(function () {
+    Route::get('/auth/google/redirect', [App\Http\Controllers\AuthController::class, 'redirectToGoogle']);
+    Route::get('/auth/google/callback', [App\Http\Controllers\AuthController::class, 'handleGoogleCallback']);
+    Route::get('/completar-registro-google', [App\Http\Controllers\AuthController::class, 'mostrarAceptarTerminosGoogle']);
+    Route::post('/completar-registro-google', [App\Http\Controllers\AuthController::class, 'confirmarTerminosGoogle']);
+});
 Route::post('/logout', [App\Http\Controllers\AuthController::class, 'logout']);
 Route::get('/acerca-de', [App\Http\Controllers\HomeController::class, 'acercaDe']);
 Route::get('/servicio-cliente', [App\Http\Controllers\HomeController::class, 'servicioCliente']);
+Route::get('/documento-verificacion/{archivo}', [App\Http\Controllers\DocumentoVerificacionController::class, 'ver'])
+    ->where('archivo', '[A-Za-z0-9_\-\.]+')
+    ->middleware(['auth', 'cache.headers:no_store;private']);
 Route::get('/terminos', [App\Http\Controllers\HomeController::class, 'terminos']);
+Route::get('/privacidad', [App\Http\Controllers\HomeController::class, 'privacidad']);
 Route::get('/anunciar', [App\Http\Controllers\SolicitudAnuncioController::class, 'create'])->name('anunciar');
 Route::post('/anunciar', [App\Http\Controllers\SolicitudAnuncioController::class, 'store'])->name('anunciar.store');
 Route::get('/anunciar/pago/exito', [App\Http\Controllers\SolicitudAnuncioController::class, 'pagoExito'])->name('anunciar.pago.exito');
@@ -57,8 +63,11 @@ Route::middleware(['auth', 'admin'])->group(function () {
     Route::post('/admin/solicitudes-anuncio/crear-directo', [App\Http\Controllers\AdminSolicitudAnuncioController::class, 'crearDirecto']);
     Route::post('/admin/solicitudes-anuncio/{id}/activar', [App\Http\Controllers\AdminSolicitudAnuncioController::class, 'activar']);
     Route::post('/admin/solicitudes-anuncio/{id}/rechazar', [App\Http\Controllers\AdminSolicitudAnuncioController::class, 'rechazar']);
+    Route::patch('/admin/anuncio-imagenes/{id}/vigencia', [App\Http\Controllers\AdminAnuncioController::class, 'actualizarVigencia']);
     Route::get('/admin/categorias', [App\Http\Controllers\AdminCategoriaController::class, 'index']);
     Route::post('/admin/categorias', [App\Http\Controllers\AdminCategoriaController::class, 'storeCategoria']);
+    Route::put('/admin/categorias/{id}', [App\Http\Controllers\AdminCategoriaController::class, 'updateCategoria']);
+    Route::put('/admin/subcategorias/{id}', [App\Http\Controllers\AdminCategoriaController::class, 'updateSubcategoria']);
     Route::delete('/admin/categorias/{id}', [App\Http\Controllers\AdminCategoriaController::class, 'destroyCategoria']);
     Route::post('/admin/subcategorias', [App\Http\Controllers\AdminCategoriaController::class, 'storeSubcategoria']);
     Route::delete('/admin/subcategorias/{id}', [App\Http\Controllers\AdminCategoriaController::class, 'destroySubcategoria']);
@@ -68,6 +77,8 @@ Route::middleware(['auth', 'admin'])->group(function () {
     Route::delete('/admin/municipios/{id}', [App\Http\Controllers\AdminMunicipioController::class, 'destroyMunicipio']);
     Route::post('/admin/localidades', [App\Http\Controllers\AdminMunicipioController::class, 'storeLocalidad']);
     Route::delete('/admin/localidades/{id}', [App\Http\Controllers\AdminMunicipioController::class, 'destroyLocalidad']);
+    Route::put('/admin/municipios/{id}', [App\Http\Controllers\AdminMunicipioController::class, 'updateMunicipio']);
+    Route::put('/admin/localidades/{id}', [App\Http\Controllers\AdminMunicipioController::class, 'updateLocalidad']);
     Route::get('/admin/postulaciones', [App\Http\Controllers\AdminPostulacionController::class, 'index']);
     Route::patch('/admin/postulaciones/{id}', [App\Http\Controllers\AdminPostulacionController::class, 'cambiarEstado']);
     Route::get('/admin/profile', [App\Http\Controllers\AdminProfileController::class, 'index']);
